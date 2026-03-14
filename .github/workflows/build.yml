@@ -1,0 +1,48 @@
+name: Build & Push to GHCR
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v3
+
+      - name: Set Image Tags
+        id: vars
+        run: |
+          echo "VERSION_TAG=$(date +'%Y%m%d%H%M%S')" >> $GITHUB_OUTPUT
+          echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER}/node-app" >> $GITHUB_OUTPUT
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build Docker Image
+        run: |
+          docker build -t ${{ steps.vars.outputs.IMAGE }}:${{ steps.vars.outputs.VERSION_TAG }} .
+          docker tag ${{ steps.vars.outputs.IMAGE }}:${{ steps.vars.outputs.VERSION_TAG }} ${{ steps.vars.outputs.IMAGE }}:latest
+
+      - name: Push Docker Image (Versioned)
+        run: docker push ${{ steps.vars.outputs.IMAGE }}:${{ steps.vars.outputs.VERSION_TAG }}
+
+      - name: Push Docker Image (Latest)
+        run: docker push ${{ steps.vars.outputs.IMAGE }}:latest
+
+      - name: Output Result
+        run: |
+          echo "Pushed image:"
+          echo "ghcr.io/${GITHUB_REPOSITORY_OWNER}/node-app:${{ steps.vars.outputs.VERSION_TAG }}"
+          echo "ghcr.io/${GITHUB_REPOSITORY_OWNER}/node-app:latest"
